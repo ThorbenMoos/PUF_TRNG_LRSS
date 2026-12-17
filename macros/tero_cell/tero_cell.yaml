@@ -1,0 +1,52 @@
+meta:
+  version: 3
+  flow: SymmetricClassic
+
+DESIGN_NAME: tero_cell
+VERILOG_FILES:
+- dir::../../PUF_TRNG_LRSS.v
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 24.08, 15.68]
+CORE_AREA: [1.12, 3.92, 22.96, 11.76]
+PL_TARGET_DENSITY_PCT: 80
+
+RT_MAX_LAYER: Metal3
+IO_PIN_H_LAYER: Metal3
+IO_PIN_V_LAYER: Metal2
+
+PDN_MULTILAYER: FALSE
+PDN_VWIDTH: 1.6
+PDN_VSPACING: 8.48
+PDN_VPITCH: 20.16
+PDN_VOFFSET: 0.84
+
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+
+VERILOG_POWER_DEFINE: "USE_POWER_PINS"
+
+RUN_POST_GPL_DESIGN_REPAIR: FALSE
+RUN_CTS: FALSE
+RUN_POST_CTS_RESIZER_TIMING: FALSE
+DECAP_CELLS:
+- gf180mcu_fd_sc_mcu7t5v0__fill_*
+
+SYM_INSTANCES:
+- nand_l nand_r 3.92 3.92
+- inv_l1 inv_r1 6.72 3.92
+- inv_l2 inv_r2 8.96 3.92
+- buf_l buf_r 12.88 3.92
+
+SYM_PORTS:
+- tero_ctrl_a tero_ctrl_b S 5.32
+- tero_out_a tero_out_b S 15.4
+
+SYM_ROUTE_ORDER:
+- nand_l/ZN
+- inv_l1/ZN
+- inv_l2/ZN
+- nand_l/A1
+- buf_l/Z

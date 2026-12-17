@@ -1,0 +1,48 @@
+meta:
+  version: 3
+  flow: SymmetricClassic
+
+DESIGN_NAME: nor_latch
+VERILOG_FILES:
+- dir::../../PUF_TRNG_LRSS.v
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 17.36, 15.68]
+CORE_AREA: [1.12, 3.92, 16.24, 11.76]
+PL_TARGET_DENSITY_PCT: 80
+
+RT_MAX_LAYER: Metal3
+IO_PIN_H_LAYER: Metal3
+IO_PIN_V_LAYER: Metal2
+
+PDN_MULTILAYER: FALSE
+PDN_VWIDTH: 1.6
+PDN_VSPACING: 5.12
+PDN_VPITCH: 13.44
+PDN_VOFFSET: 0.84
+
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+
+VERILOG_POWER_DEFINE: "USE_POWER_PINS"
+
+RUN_POST_GPL_DESIGN_REPAIR: FALSE
+RUN_CTS: FALSE
+RUN_POST_CTS_RESIZER_TIMING: FALSE
+DECAP_CELLS:
+- gf180mcu_fd_sc_mcu7t5v0__fill_*
+
+SYM_INSTANCES:
+- nor_l nor_r 4.48 3.92
+- buf_l buf_r 9.52 3.92
+
+SYM_PORTS:
+- nor_en_a nor_en_b S 6.44
+- nor_out nor_out_n S 12.04
+
+SYM_ROUTE_ORDER:
+- nor_l/ZN
+- nor_l/A1
+- buf_l/Z

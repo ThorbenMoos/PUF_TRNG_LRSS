@@ -1,0 +1,52 @@
+meta:
+  version: 3
+  flow: SymmetricClassic
+
+DESIGN_NAME: butterfly_sym
+VERILOG_FILES:
+- dir::../../PUF_TRNG_LRSS.v
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 21.84, 23.52]
+CORE_AREA: [1.12, 3.92, 20.72, 19.6]
+PL_TARGET_DENSITY_PCT: 80
+
+RT_MAX_LAYER: Metal3
+IO_PIN_H_LAYER: Metal3
+IO_PIN_V_LAYER: Metal2
+
+PDN_MULTILAYER: FALSE
+PDN_VWIDTH: 1.6
+PDN_VSPACING: 7.36
+PDN_VPITCH: 17.92
+PDN_VOFFSET: 0.84
+
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+
+VERILOG_POWER_DEFINE: "USE_POWER_PINS"
+
+RUN_POST_GPL_DESIGN_REPAIR: FALSE
+RUN_CTS: FALSE
+RUN_POST_CTS_RESIZER_TIMING: FALSE
+DECAP_CELLS:
+- gf180mcu_fd_sc_mcu7t5v0__fill_*
+
+SYM_INSTANCES:
+- latch_l latch_r 3.92 7.84
+- buf_l buf_r 14.56 3.92
+
+SYM_PORTS:
+- bf_e_a bf_e_b S 9.24
+- bf_rn_a bf_rn_b S 7.56
+- bf_setn_a bf_setn_b S 13.16
+- bf_out_a bf_out_b S 17.08
+
+SYM_ROUTE_ORDER:
+- latch_l/Q
+- latch_l/RN
+- latch_l/SETN
+- latch_l/E
+- buf_l/Z

@@ -1,0 +1,60 @@
+meta:
+  version: 3
+  flow: SymmetricClassic
+
+DESIGN_NAME: arbiter4
+VERILOG_FILES:
+- dir::../../PUF_TRNG_LRSS.v
+
+FP_SIZING: absolute
+DIE_AREA: [0, 0, 27.44, 23.52]
+CORE_AREA: [1.12, 3.92, 26.32, 19.6]
+PL_TARGET_DENSITY_PCT: 80
+
+RT_MAX_LAYER: Metal3
+IO_PIN_H_LAYER: Metal3
+IO_PIN_V_LAYER: Metal2
+
+PDN_MULTILAYER: FALSE
+PDN_VWIDTH: 1.6
+PDN_VSPACING: 10.16
+PDN_VPITCH: 23.52
+PDN_VOFFSET: 0.84
+
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+
+VERILOG_POWER_DEFINE: "USE_POWER_PINS"
+
+RUN_POST_GPL_DESIGN_REPAIR: FALSE
+RUN_CTS: FALSE
+RUN_POST_CTS_RESIZER_TIMING: FALSE
+DECAP_CELLS:
+- gf180mcu_fd_sc_mcu7t5v0__fill_*
+
+SYM_INSTANCES:
+- mux_t_0 mux_b_0 3.36 3.92 FLIPX
+- mux_t_1 mux_b_1 11.76 3.92 FLIPX
+- buf_t buf_b 20.16 3.92
+- nand_t nand_b 3.36 7.84
+- mux_t_3 mux_b_3 6.16 7.84
+- mux_t_2 mux_b_2 14.56 7.84
+
+SYM_PORTS:
+- arb_start_a arb_start_b S 5.32
+- arb_sel_a0 arb_sel_b0 S 7.56
+- arb_sel_a3 arb_sel_b3 S 10.92
+- arb_sel_a1 arb_sel_b1 S 14.84
+- arb_sel_a2 arb_sel_b2 S 19.32
+- arb_out_a arb_out_b S 22.68
+
+SYM_ROUTE_ORDER:
+- nand_t/ZN
+- mux_t_3/Z
+- mux_t_2/Z
+- mux_t_1/Z
+- mux_t_0/Z
+- mux_t_0/I0
+- buf_t/Z

@@ -1,0 +1,2141 @@
+meta:
+  version: 3
+  flow: Chip
+  substituting_steps:
+
+    # Render the layout after sealring insertion
+    KLayout.Render: null
+    +KLayout.SealRing: KLayout.Render
+
+    # Disable KLayout DRC
+    KLayout.DRC: null
+    Checker.KLayoutDRC: null
+
+    # Disable KLayout antenna check
+    KLayout.Antenna: null
+    Checker.KLayoutAntenna: null
+
+    # Disable KLayout density check
+    KLayout.Density: null
+    Checker.KLayoutDensity: null
+
+    # Save time during development
+    # Enable for sign-off
+    #OpenROAD.IRDropReport: null
+    Magic.DRC: null
+    Checker.MagicDRC: null
+    #KLayout.XOR: null
+    #Netgen.LVS: null
+    #Checker.LVS: null
+
+DESIGN_NAME: chip_top
+VERILOG_FILES:
+- dir::chip_top.sv
+- dir::PUF_TRNG_LRSS.v
+
+# Enable plugin for better SystemVerilog support
+# USE_SLANG: True
+# SLANG_ARGUMENTS: ['--keep-hierarchy']
+
+# Slightly smaller file sizes
+PRIMARY_GDSII_STREAMOUT_TOOL: klayout
+
+# SDC files
+PNR_SDC_FILE: dir::chip_top.sdc
+SIGNOFF_SDC_FILE: dir::chip_top.sdc
+FALLBACK_SDC: dir::chip_top.sdc
+
+# Power / ground nets
+VDD_NETS:
+- VDD
+GND_NETS:
+- VSS
+VERILOG_POWER_DEFINE: "USE_POWER_PINS"
+
+# The synthesized netlist has no power connections to the
+# TRNG and PUF macros, so they are connected to the grid here
+PDN_MACRO_CONNECTIONS:
+- "toplevel.ropuf(1|2).*.ro VDD VSS VDD VSS"
+- "toplevel.nlpuf.*.nl_inst VDD VSS VDD VSS"
+- "toplevel.norlpuf.*.nor_inst VDD VSS VDD VSS"
+- "toplevel.bfspuf.*.bf_inst VDD VSS VDD VSS"
+- "toplevel.teropuf.*.tero_inst VDD VSS VDD VSS"
+- "toplevel.arbpuf(1|2).*.arb_inst VDD VSS VDD VSS"
+- "toplevel.estrng(1|2).trng_inst.(ro1|ro2|tdc) VDD VSS VDD VSS"
+- "toplevel.(erotrng1|erotrng2|cosotrng1|cosotrng2|jit0|jit1|jit2|jit3).core_inst.(ro0|ro1|ro2) VDD VSS VDD VSS"
+- "toplevel.terotrng.core_inst.tero_inst VDD VSS VDD VSS"
+
+# We need to add gf180mcu_fd_io__bi_24t
+# due to the unused Y output for output only pads
+IGNORE_DISCONNECTED_MODULES:
+- gf180mcu_fd_io__bi_24t
+- gf180mcu_ws_ip__qrcode_id
+- gf180mcu_ws_ip__shuttle_id
+- gf180mcu_ws_ip__project_id
+- gf180mcu_ws_ip__logo
+- gf180mcu_ws_ip__marker
+
+# Clock
+CLOCK_PORT: clk_PAD
+CLOCK_NET: clk_pad/Y
+CLOCK_PERIOD: 200 # 5 MHz
+
+# Fix hold violations
+PL_RESIZER_HOLD_SLACK_MARGIN: 0.25
+PL_RESIZER_ALLOW_SETUP_VIOS: True
+GRT_RESIZER_HOLD_SLACK_MARGIN: 0.2
+
+HOLD_VIOLATION_CORNERS:
+- "min_ss_125C_4v50"
+- "min_tt_025C_5v00"
+- "min_ff_n40C_5v50"
+- "nom_ss_125C_4v50"
+- "nom_tt_025C_5v00"
+- "nom_ff_n40C_5v50"
+- "max_ss_125C_4v50"
+- "max_tt_025C_5v00"
+
+SETUP_VIOLATION_CORNERS:
+- "min_ss_125C_4v50"
+- "min_tt_025C_5v00"
+- "min_ff_n40C_5v50"
+- "nom_ss_125C_4v50"
+- "nom_tt_025C_5v00"
+- "nom_ff_n40C_5v50"
+- "max_ss_125C_4v50"
+- "max_tt_025C_5v00"
+- "max_ff_n40C_5v50"
+
+# Increase for more logic
+# on your die
+PL_TARGET_DENSITY_PCT: 65
+GRT_ALLOW_CONGESTION: true
+
+# Allow a larger Y displacement
+PL_MAX_DISPLACEMENT_Y: 200
+
+# Fix antenna violations after DRT
+DRT_ANTENNA_REPAIR_ITERS: 20
+DRT_ANTENNA_REPAIR_MARGIN: 20 # %
+
+# PDN
+PDN_CFG: dir::pdn_cfg.tcl
+PDN_ENABLE_PINS: False
+
+# PDN - Straps
+PDN_VWIDTH: 5
+PDN_HWIDTH: 5
+PDN_VSPACING: 1
+PDN_HSPACING: 1
+PDN_VPITCH: 75
+PDN_HPITCH: 75
+PDN_VOFFSET: 34.5
+PDN_HOFFSET: 34.5
+
+# PDN - Core ring
+PDN_CORE_RING: True
+# Maximum metal width without slotting: 30um
+PDN_CORE_RING_VWIDTH: 25
+PDN_CORE_RING_HWIDTH: 25
+PDN_CORE_RING_CONNECT_TO_PADS: True
+PDN_CORE_VERTICAL_LAYER: Metal4
+PDN_CORE_HORIZONTAL_LAYER: Metal3
+PDN_CORE_RING_CONNECT_TO_PAD_LAYERS: [Metal2]
+
+# Do not error on magic DRC violations
+# Note: Passing magic DRC is not required for the submission.
+# However, it is recommended to fix or carefully review all violations.
+ERROR_ON_MAGIC_DRC: False
+
+# Prevent false positive DRC errors in I/O cells
+MAGIC_GDS_FLATGLOB:
+# For contacts
+- "*_CDNS_*"
+# Foundry provided SRAMs
+- "*$$*"
+- "M1_N*"
+- "M1_P*"
+- "M2_M1*"
+- "M3_M2*"
+- "nmos_5p0*"
+- "nmos_1p2*"
+- "pmos_5p0*"
+- "pmos_1p2*"
+- "via1_*"
+- "ypass_gate*"
+- "G_ring_*"
+# These additional cells must be flattened to get rid of 3.3V devices
+# (DUALGATE drawn into high-level cells)
+- "dcap_103*"
+- "din_*"
+- "mux821_*"
+- "rdummy_*"
+- "pmoscap_*"
+- "xdec_*"
+- "ypredec*"
+- "xpredec*"
+- "prexdec_*"
+- "xdec8_*"
+- "xdec16_*"
+- "xdec32_*"
+- "sa_*"
+
+# Floorplanning (wafer.space 1x1 slot)
+FP_SIZING: absolute
+# 3880umx5070um including 26um
+# for the sealring on all sides
+DIE_AREA: [0, 0, 3932, 5122]
+CORE_AREA: [442, 442, 3490, 4680]
+
+# Specify the pad instances for the padring
+PAD_SOUTH: [
+    clk_pad,                    # clk_pad (in_s)
+    rst_pad,                    # rst_n_pad (in_c)
+
+    "data_out\\[0\\].pad",      # bidir[0]
+    "data_out\\[1\\].pad",      # bidir[1]
+    "data_out\\[2\\].pad",      # bidir[2]
+    "data_out\\[3\\].pad",      # bidir[3]
+    "data_out\\[4\\].pad",      # bidir[4]
+    "data_out\\[5\\].pad",      # bidir[5]
+
+    "dvss_pads\\[0\\].pad", # I/O domain
+
+    "data_out\\[6\\].pad",      # bidir[6]
+    "data_out\\[7\\].pad",      # bidir[7]
+    "data_out\\[8\\].pad",      # bidir[8]
+    "data_out\\[9\\].pad",      # bidir[9]
+    "data_out\\[10\\].pad",     # bidir[10]
+    "data_out\\[11\\].pad",     # bidir[11]
+    "data_out\\[12\\].pad",     # bidir[12]
+    "data_out\\[13\\].pad"      # bidir[13]
+]
+
+PAD_EAST: [
+    "dvdd_pads\\[0\\].pad", # I/O domain
+    "dvss_pads\\[1\\].pad", # I/O domain
+
+    "data_out\\[14\\].pad",     # bidir[14]
+    "data_out\\[15\\].pad",     # bidir[15]
+    "data_out\\[16\\].pad",     # bidir[16]
+    "data_out\\[17\\].pad",     # bidir[17]
+    "data_out\\[18\\].pad",     # bidir[18]
+    "data_out\\[19\\].pad",     # bidir[19]
+
+    "dvdd_pads\\[1\\].pad", # I/O domain
+    "dvss_pads\\[2\\].pad", # I/O domain
+
+    "data_out\\[20\\].pad",     # bidir[20]
+    "data_out\\[21\\].pad",     # bidir[21]
+    "data_out\\[22\\].pad",     # bidir[22]
+    "data_out\\[23\\].pad",     # bidir[23]
+    "data_out\\[24\\].pad",     # bidir[24]
+    "data_out\\[25\\].pad",     # bidir[25]
+
+    "vss_pads\\[0\\].pad", # core domain
+    "vdd_pads\\[0\\].pad", # core domain
+    "dvss_pads\\[3\\].pad", # I/O domain
+    "dvdd_pads\\[2\\].pad", # I/O domain
+]
+
+PAD_NORTH: [
+    analog_pad,                 # analog[1] (asig_5p0, unused)
+    trigger_pad,                # analog[0] -> bi_24t
+    "data_in\\[12\\].pad",      # bidir[39] -> in_c
+    "data_in\\[13\\].pad",      # bidir[38] -> in_c
+    "data_in\\[14\\].pad",      # bidir[37] -> in_c
+    "data_in\\[15\\].pad",      # bidir[36] -> in_c
+    "address\\[0\\].pad",       # bidir[35] -> in_c
+    "address\\[1\\].pad",       # bidir[34] -> in_c
+
+    "dvss_pads\\[4\\].pad", # I/O domain
+
+    "address\\[2\\].pad",       # bidir[33] -> in_c
+    read_pad,                   # bidir[32] -> in_c
+    write_pad,                  # bidir[31] -> in_c
+    "data_out\\[30\\].pad",     # bidir[30]
+    "data_out\\[29\\].pad",     # bidir[29]
+    "data_out\\[28\\].pad",     # bidir[28]
+    "data_out\\[27\\].pad",     # bidir[27]
+    "data_out\\[26\\].pad"      # bidir[26]
+]
+
+
+PAD_WEST: [
+    "dvdd_pads\\[5\\].pad", # I/O domain
+    "dvss_pads\\[7\\].pad", # I/O domain
+    "vdd_pads\\[1\\].pad", # core domain
+    "vss_pads\\[1\\].pad", # core domain
+
+    "data_in\\[11\\].pad",      # inputs[11]
+    "data_in\\[10\\].pad",      # inputs[10]
+    "data_in\\[9\\].pad",       # inputs[9]
+    "data_in\\[8\\].pad",       # inputs[8]
+    "data_in\\[7\\].pad",       # inputs[7]
+    "data_in\\[6\\].pad",       # inputs[6]
+
+    "dvdd_pads\\[4\\].pad", # I/O domain
+    "dvss_pads\\[6\\].pad", # I/O domain
+
+    "data_in\\[5\\].pad",       # inputs[5]
+    "data_in\\[4\\].pad",       # inputs[4]
+    "data_in\\[3\\].pad",       # inputs[3]
+    "data_in\\[2\\].pad",       # inputs[2]
+
+    "dvdd_pads\\[3\\].pad", # I/O domain
+    "dvss_pads\\[5\\].pad", # I/O domain
+
+    "data_in\\[1\\].pad",       # inputs[1]
+    "data_in\\[0\\].pad"        # inputs[0]
+]
+
+# Since we cannot meet the minimum density limit on Metal2,
+# ignore active metal on previous and subsequent layers
+# (DM.5_DM.7 and DM.4_DM.6). Dummy metal is moved to active
+# metal during the precheck.
+KLAYOUT_FILLER_OPTIONS:
+  Metal2_ignore_active: true
+
+# Because we have multiple power pads for one power domain
+MAGIC_EXT_UNIQUE: notopports
+
+# Image render settings
+KLAYOUT_RENDER_RESOLUTION: 2048
+KLAYOUT_RENDER_OVERSAMPLING: 3
+KLAYOUT_PROPERTIES: dir::gf180mcu_render.lyp
+
+# DRC settings
+# A high number of workers increases RAM usage,
+# but can significantly improve the performance.
+# workers * threads should equal the available
+# hardware threads for a best possible utilization.
+
+KLAYOUT_DRC_THREADS: 1
+
+# Giving "max" equals max hardware threads
+KLAYOUT_DRC_OPTIONS:
+  decks: "all,-antenna,-density,-cup" # disable CUP for now
+  variant: ref::$PDK
+  workers: max
+
+KLAYOUT_DENSITY_OPTIONS:
+  decks: "density"
+  variant: ref::$PDK
+  workers: max
+
+KLAYOUT_ANTENNA_OPTIONS:
+  decks: "antenna"
+  variant: ref::$PDK
+  workers: max
+
+MACROS:
+  # required: will be replaced with actual content
+  gf180mcu_ws_ip__qrcode_id:
+    gds:
+      - dir::macros/gf180mcu_ws_ip__qrcode_id/gds/gf180mcu_ws_ip__qrcode_id.gds
+    lef:
+      - dir::macros/gf180mcu_ws_ip__qrcode_id/lef/gf180mcu_ws_ip__qrcode_id.lef
+    vh:
+      - dir::macros/gf180mcu_ws_ip__qrcode_id/vh/gf180mcu_ws_ip__qrcode_id.v
+    lib:
+      "*":
+        - dir::macros/gf180mcu_ws_ip__qrcode_id/lib/gf180mcu_ws_ip__qrcode_id.lib
+    instances:
+      qrcode_id:
+        location: [26, 26]
+        orientation: N
+
+  # required: will be replaced with actual content
+  gf180mcu_ws_ip__shuttle_id:
+    gds:
+      - dir::macros/gf180mcu_ws_ip__shuttle_id/gds/gf180mcu_ws_ip__shuttle_id.gds
+    lef:
+      - dir::macros/gf180mcu_ws_ip__shuttle_id/lef/gf180mcu_ws_ip__shuttle_id.lef
+    vh:
+      - dir::macros/gf180mcu_ws_ip__shuttle_id/vh/gf180mcu_ws_ip__shuttle_id.v
+    lib:
+      "*":
+        - dir::macros/gf180mcu_ws_ip__shuttle_id/lib/gf180mcu_ws_ip__shuttle_id.lib
+    instances:
+      shuttle_id:
+        location: [26, 175.6]
+        orientation: E
+
+  # required: will be replaced with actual content
+  gf180mcu_ws_ip__project_id:
+    gds:
+      - dir::macros/gf180mcu_ws_ip__project_id/gds/gf180mcu_ws_ip__project_id.gds
+    lef:
+      - dir::macros/gf180mcu_ws_ip__project_id/lef/gf180mcu_ws_ip__project_id.lef
+    vh:
+      - dir::macros/gf180mcu_ws_ip__project_id/vh/gf180mcu_ws_ip__project_id.v
+    lib:
+      "*":
+        - dir::macros/gf180mcu_ws_ip__project_id/lib/gf180mcu_ws_ip__project_id.lib
+    instances:
+      project_id:
+        location: [175.6, 26]
+        orientation: N
+
+  # required: top right corner marker
+  gf180mcu_ws_ip__marker:
+    gds:
+      - dir::macros/gf180mcu_ws_ip__marker/gds/gf180mcu_ws_ip__marker.gds
+    lef:
+      - dir::macros/gf180mcu_ws_ip__marker/lef/gf180mcu_ws_ip__marker.lef
+    vh:
+      - dir::macros/gf180mcu_ws_ip__marker/vh/gf180mcu_ws_ip__marker.v
+    lib:
+      "*":
+        - dir::macros/gf180mcu_ws_ip__marker/lib/gf180mcu_ws_ip__marker.lib
+    instances:
+      marker:
+        location: ["expr::($DIE_AREA[2] - (245 + 36))", "expr::($DIE_AREA[3] - (245 + 36))"]
+        orientation: N
+
+  gf180mcu_ws_ip__logo:
+    gds:
+      - dir::macros/gf180mcu_ws_ip__logo/gds/gf180mcu_ws_ip__logo.gds
+    lef:
+      - dir::macros/gf180mcu_ws_ip__logo/lef/gf180mcu_ws_ip__logo.lef
+    vh:
+      - dir::macros/gf180mcu_ws_ip__logo/vh/gf180mcu_ws_ip__logo.v
+    lib:
+      "*":
+        - dir::macros/gf180mcu_ws_ip__logo/lib/gf180mcu_ws_ip__logo.lib
+    instances:
+      wafer_space_logo:
+        location: [26, "expr::$DIE_AREA[3] - 169.25"]
+        orientation: N
+
+  # Characterization macros
+  ringoscillator_11:
+    gds:
+      - dir::macros/ringoscillator_11/runs/RUN_*/final/gds/ringoscillator_11.gds
+    lef:
+      - dir::macros/ringoscillator_11/runs/RUN_*/final/lef/ringoscillator_11.lef
+    pnl:
+      - dir::macros/ringoscillator_11/runs/RUN_*/final/pnl/ringoscillator_11.pnl.v
+    nl:
+      - dir::macros/ringoscillator_11/runs/RUN_*/final/nl/ringoscillator_11.nl.v
+    spef:
+      "min_*":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/spef/min/ringoscillator_11.min.spef
+      "nom_*":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/spef/nom/ringoscillator_11.nom.spef
+      "max_*":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/spef/max/ringoscillator_11.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/min_ss_125C_4v50/ringoscillator_11__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/min_tt_025C_5v00/ringoscillator_11__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/min_ff_n40C_5v50/ringoscillator_11__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/nom_ss_125C_4v50/ringoscillator_11__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/nom_tt_025C_5v00/ringoscillator_11__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/nom_ff_n40C_5v50/ringoscillator_11__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/max_ss_125C_4v50/ringoscillator_11__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/max_tt_025C_5v00/ringoscillator_11__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/ringoscillator_11/runs/RUN_*/final/lib/max_ff_n40C_5v50/ringoscillator_11__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.erotrng2.core_inst.ro1:
+        location: [3206.56, 4068.96]
+        orientation: N
+      toplevel.estrng2.trng_inst.ro1:
+        location: [3206.56, 4369.12]
+        orientation: N
+      toplevel.jit1.core_inst.ro0:
+        location: [3206.56, 3319.12]
+        orientation: N
+
+  ringoscillator_13:
+    gds:
+      - dir::macros/ringoscillator_13/runs/RUN_*/final/gds/ringoscillator_13.gds
+    lef:
+      - dir::macros/ringoscillator_13/runs/RUN_*/final/lef/ringoscillator_13.lef
+    pnl:
+      - dir::macros/ringoscillator_13/runs/RUN_*/final/pnl/ringoscillator_13.pnl.v
+    nl:
+      - dir::macros/ringoscillator_13/runs/RUN_*/final/nl/ringoscillator_13.nl.v
+    spef:
+      "min_*":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/spef/min/ringoscillator_13.min.spef
+      "nom_*":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/spef/nom/ringoscillator_13.nom.spef
+      "max_*":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/spef/max/ringoscillator_13.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/min_ss_125C_4v50/ringoscillator_13__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/min_tt_025C_5v00/ringoscillator_13__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/min_ff_n40C_5v50/ringoscillator_13__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/nom_ss_125C_4v50/ringoscillator_13__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/nom_tt_025C_5v00/ringoscillator_13__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/nom_ff_n40C_5v50/ringoscillator_13__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/max_ss_125C_4v50/ringoscillator_13__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/max_tt_025C_5v00/ringoscillator_13__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/ringoscillator_13/runs/RUN_*/final/lib/max_ff_n40C_5v50/ringoscillator_13__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.erotrng2.core_inst.ro2:
+        location: [3281.60, 4068.96]
+        orientation: N
+      toplevel.estrng2.trng_inst.ro2:
+        location: [3281.60, 4369.12]
+        orientation: N
+      toplevel.jit1.core_inst.ro1:
+        location: [3281.60, 3319.12]
+        orientation: N
+
+  ringoscillator_23:
+    gds:
+      - dir::macros/ringoscillator_23/runs/RUN_*/final/gds/ringoscillator_23.gds
+    lef:
+      - dir::macros/ringoscillator_23/runs/RUN_*/final/lef/ringoscillator_23.lef
+    pnl:
+      - dir::macros/ringoscillator_23/runs/RUN_*/final/pnl/ringoscillator_23.pnl.v
+    nl:
+      - dir::macros/ringoscillator_23/runs/RUN_*/final/nl/ringoscillator_23.nl.v
+    spef:
+      "min_*":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/spef/min/ringoscillator_23.min.spef
+      "nom_*":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/spef/nom/ringoscillator_23.nom.spef
+      "max_*":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/spef/max/ringoscillator_23.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/min_ss_125C_4v50/ringoscillator_23__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/min_tt_025C_5v00/ringoscillator_23__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/min_ff_n40C_5v50/ringoscillator_23__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/nom_ss_125C_4v50/ringoscillator_23__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/nom_tt_025C_5v00/ringoscillator_23__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/nom_ff_n40C_5v50/ringoscillator_23__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/max_ss_125C_4v50/ringoscillator_23__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/max_tt_025C_5v00/ringoscillator_23__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/ringoscillator_23/runs/RUN_*/final/lib/max_ff_n40C_5v50/ringoscillator_23__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.cosotrng2.core_inst.ro0:
+        location: [3204.88, 3764.88]
+        orientation: N
+      toplevel.cosotrng2.core_inst.ro1:
+        location: [3279.92, 3764.88]
+        orientation: N
+      toplevel.erotrng1.core_inst.ro1:
+        location: [3204.88, 4215.12]
+        orientation: N
+      toplevel.estrng1.trng_inst.ro1:
+        location: [3204.88, 4515.28]
+        orientation: N
+      toplevel.jit0.core_inst.ro0:
+        location: [3204.88, 3465.28]
+        orientation: N
+      toplevel.jit3.core_inst.ro0:
+        location: [3204.88, 3015.04]
+        orientation: N
+      toplevel.jit3.core_inst.ro1:
+        location: [3279.92, 3015.04]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n1_cell.rocnt1.ro:
+        location: [491.12, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n1_cell.rocnt2.ro:
+        location: [518.00, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n2_cell.rocnt1.ro:
+        location: [791.28, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n2_cell.rocnt2.ro:
+        location: [818.16, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n3_cell.rocnt1.ro:
+        location: [1091.44, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n3_cell.rocnt2.ro:
+        location: [1118.32, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n4_cell.rocnt1.ro:
+        location: [1391.04, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n1_par_cells_n4_cell.rocnt2.ro:
+        location: [1417.92, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n1_cell.rocnt1.ro:
+        location: [566.16, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n1_cell.rocnt2.ro:
+        location: [593.04, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n2_cell.rocnt1.ro:
+        location: [866.32, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n2_cell.rocnt2.ro:
+        location: [893.20, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n3_cell.rocnt1.ro:
+        location: [1166.48, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n3_cell.rocnt2.ro:
+        location: [1193.36, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n4_cell.rocnt1.ro:
+        location: [1466.08, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n2_par_cells_n4_cell.rocnt2.ro:
+        location: [1492.96, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n1_cell.rocnt1.ro:
+        location: [641.20, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n1_cell.rocnt2.ro:
+        location: [668.08, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n2_cell.rocnt1.ro:
+        location: [941.36, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n2_cell.rocnt2.ro:
+        location: [968.24, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n3_cell.rocnt1.ro:
+        location: [1240.96, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n3_cell.rocnt2.ro:
+        location: [1267.84, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n4_cell.rocnt1.ro:
+        location: [1541.12, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n3_par_cells_n4_cell.rocnt2.ro:
+        location: [1568.00, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n1_cell.rocnt1.ro:
+        location: [716.24, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n1_cell.rocnt2.ro:
+        location: [743.12, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n2_cell.rocnt1.ro:
+        location: [1016.40, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n2_cell.rocnt2.ro:
+        location: [1043.28, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n3_cell.rocnt1.ro:
+        location: [1316.00, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n3_cell.rocnt2.ro:
+        location: [1342.88, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n4_cell.rocnt1.ro:
+        location: [1616.16, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n4_par_cells_n4_cell.rocnt2.ro:
+        location: [1643.04, 4215.12]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n1_cell.rocnt1.ro:
+        location: [491.12, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n1_cell.rocnt2.ro:
+        location: [518.00, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n2_cell.rocnt1.ro:
+        location: [791.28, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n2_cell.rocnt2.ro:
+        location: [818.16, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n3_cell.rocnt1.ro:
+        location: [1091.44, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n3_cell.rocnt2.ro:
+        location: [1118.32, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n4_cell.rocnt1.ro:
+        location: [1391.04, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n5_par_cells_n4_cell.rocnt2.ro:
+        location: [1417.92, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n1_cell.rocnt1.ro:
+        location: [566.16, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n1_cell.rocnt2.ro:
+        location: [593.04, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n2_cell.rocnt1.ro:
+        location: [866.32, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n2_cell.rocnt2.ro:
+        location: [893.20, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n3_cell.rocnt1.ro:
+        location: [1166.48, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n3_cell.rocnt2.ro:
+        location: [1193.36, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n4_cell.rocnt1.ro:
+        location: [1466.08, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n6_par_cells_n4_cell.rocnt2.ro:
+        location: [1492.96, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n1_cell.rocnt1.ro:
+        location: [641.20, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n1_cell.rocnt2.ro:
+        location: [668.08, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n2_cell.rocnt1.ro:
+        location: [941.36, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n2_cell.rocnt2.ro:
+        location: [968.24, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n3_cell.rocnt1.ro:
+        location: [1240.96, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n3_cell.rocnt2.ro:
+        location: [1267.84, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n4_cell.rocnt1.ro:
+        location: [1541.12, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n7_par_cells_n4_cell.rocnt2.ro:
+        location: [1568.00, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n1_cell.rocnt1.ro:
+        location: [716.24, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n1_cell.rocnt2.ro:
+        location: [743.12, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n2_cell.rocnt1.ro:
+        location: [1016.40, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n2_cell.rocnt2.ro:
+        location: [1043.28, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n3_cell.rocnt1.ro:
+        location: [1316.00, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n3_cell.rocnt2.ro:
+        location: [1342.88, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n4_cell.rocnt1.ro:
+        location: [1616.16, 4140.08]
+        orientation: N
+      toplevel.ropuf1.ser_cells_n8_par_cells_n4_cell.rocnt2.ro:
+        location: [1643.04, 4140.08]
+        orientation: N
+
+  ringoscillator_25:
+    gds:
+      - dir::macros/ringoscillator_25/runs/RUN_*/final/gds/ringoscillator_25.gds
+    lef:
+      - dir::macros/ringoscillator_25/runs/RUN_*/final/lef/ringoscillator_25.lef
+    pnl:
+      - dir::macros/ringoscillator_25/runs/RUN_*/final/pnl/ringoscillator_25.pnl.v
+    nl:
+      - dir::macros/ringoscillator_25/runs/RUN_*/final/nl/ringoscillator_25.nl.v
+    spef:
+      "min_*":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/spef/min/ringoscillator_25.min.spef
+      "nom_*":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/spef/nom/ringoscillator_25.nom.spef
+      "max_*":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/spef/max/ringoscillator_25.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/min_ss_125C_4v50/ringoscillator_25__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/min_tt_025C_5v00/ringoscillator_25__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/min_ff_n40C_5v50/ringoscillator_25__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/nom_ss_125C_4v50/ringoscillator_25__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/nom_tt_025C_5v00/ringoscillator_25__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/nom_ff_n40C_5v50/ringoscillator_25__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/max_ss_125C_4v50/ringoscillator_25__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/max_tt_025C_5v00/ringoscillator_25__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/ringoscillator_25/runs/RUN_*/final/lib/max_ff_n40C_5v50/ringoscillator_25__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.erotrng1.core_inst.ro2:
+        location: [3279.92, 4215.12]
+        orientation: N
+      toplevel.estrng1.trng_inst.ro2:
+        location: [3279.92, 4515.28]
+        orientation: N
+      toplevel.jit0.core_inst.ro1:
+        location: [3279.92, 3465.28]
+        orientation: N
+
+  ringoscillator_47:
+    gds:
+      - dir::macros/ringoscillator_47/runs/RUN_*/final/gds/ringoscillator_47.gds
+    lef:
+      - dir::macros/ringoscillator_47/runs/RUN_*/final/lef/ringoscillator_47.lef
+    pnl:
+      - dir::macros/ringoscillator_47/runs/RUN_*/final/pnl/ringoscillator_47.pnl.v
+    nl:
+      - dir::macros/ringoscillator_47/runs/RUN_*/final/nl/ringoscillator_47.nl.v
+    spef:
+      "min_*":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/spef/min/ringoscillator_47.min.spef
+      "nom_*":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/spef/nom/ringoscillator_47.nom.spef
+      "max_*":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/spef/max/ringoscillator_47.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/min_ss_125C_4v50/ringoscillator_47__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/min_tt_025C_5v00/ringoscillator_47__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/min_ff_n40C_5v50/ringoscillator_47__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/nom_ss_125C_4v50/ringoscillator_47__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/nom_tt_025C_5v00/ringoscillator_47__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/nom_ff_n40C_5v50/ringoscillator_47__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/max_ss_125C_4v50/ringoscillator_47__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/max_tt_025C_5v00/ringoscillator_47__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/ringoscillator_47/runs/RUN_*/final/lib/max_ff_n40C_5v50/ringoscillator_47__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.cosotrng1.core_inst.ro0:
+        location: [3200.96, 3911.04]
+        orientation: N
+      toplevel.cosotrng1.core_inst.ro1:
+        location: [3276.00, 3911.04]
+        orientation: N
+      toplevel.jit2.core_inst.ro0:
+        location: [3200.96, 3161.20]
+        orientation: N
+      toplevel.jit2.core_inst.ro1:
+        location: [3276.00, 3161.20]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n1_cell.rocnt1.ro:
+        location: [500.64, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n1_cell.rocnt2.ro:
+        location: [575.68, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n2_cell.rocnt1.ro:
+        location: [800.80, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n2_cell.rocnt2.ro:
+        location: [875.84, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n3_cell.rocnt1.ro:
+        location: [1100.96, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n3_cell.rocnt2.ro:
+        location: [1176.00, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n4_cell.rocnt1.ro:
+        location: [1400.56, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n1_par_cells_n4_cell.rocnt2.ro:
+        location: [1475.60, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n1_cell.rocnt1.ro:
+        location: [650.72, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n1_cell.rocnt2.ro:
+        location: [725.76, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n2_cell.rocnt1.ro:
+        location: [950.88, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n2_cell.rocnt2.ro:
+        location: [1025.92, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n3_cell.rocnt1.ro:
+        location: [1250.48, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n3_cell.rocnt2.ro:
+        location: [1325.52, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n4_cell.rocnt1.ro:
+        location: [1550.64, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n2_par_cells_n4_cell.rocnt2.ro:
+        location: [1625.68, 4586.40]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n1_cell.rocnt1.ro:
+        location: [500.64, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n1_cell.rocnt2.ro:
+        location: [575.68, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n2_cell.rocnt1.ro:
+        location: [800.80, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n2_cell.rocnt2.ro:
+        location: [875.84, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n3_cell.rocnt1.ro:
+        location: [1100.96, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n3_cell.rocnt2.ro:
+        location: [1176.00, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n4_cell.rocnt1.ro:
+        location: [1400.56, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n3_par_cells_n4_cell.rocnt2.ro:
+        location: [1475.60, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n1_cell.rocnt1.ro:
+        location: [650.72, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n1_cell.rocnt2.ro:
+        location: [725.76, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n2_cell.rocnt1.ro:
+        location: [950.88, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n2_cell.rocnt2.ro:
+        location: [1025.92, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n3_cell.rocnt1.ro:
+        location: [1250.48, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n3_cell.rocnt2.ro:
+        location: [1325.52, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n4_cell.rocnt1.ro:
+        location: [1550.64, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n4_par_cells_n4_cell.rocnt2.ro:
+        location: [1625.68, 4511.36]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n1_cell.rocnt1.ro:
+        location: [500.64, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n1_cell.rocnt2.ro:
+        location: [575.68, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n2_cell.rocnt1.ro:
+        location: [800.80, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n2_cell.rocnt2.ro:
+        location: [875.84, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n3_cell.rocnt1.ro:
+        location: [1100.96, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n3_cell.rocnt2.ro:
+        location: [1176.00, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n4_cell.rocnt1.ro:
+        location: [1400.56, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n5_par_cells_n4_cell.rocnt2.ro:
+        location: [1475.60, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n1_cell.rocnt1.ro:
+        location: [650.72, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n1_cell.rocnt2.ro:
+        location: [725.76, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n2_cell.rocnt1.ro:
+        location: [950.88, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n2_cell.rocnt2.ro:
+        location: [1025.92, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n3_cell.rocnt1.ro:
+        location: [1250.48, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n3_cell.rocnt2.ro:
+        location: [1325.52, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n4_cell.rocnt1.ro:
+        location: [1550.64, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n6_par_cells_n4_cell.rocnt2.ro:
+        location: [1625.68, 4436.32]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n1_cell.rocnt1.ro:
+        location: [500.64, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n1_cell.rocnt2.ro:
+        location: [575.68, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n2_cell.rocnt1.ro:
+        location: [800.80, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n2_cell.rocnt2.ro:
+        location: [875.84, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n3_cell.rocnt1.ro:
+        location: [1100.96, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n3_cell.rocnt2.ro:
+        location: [1176.00, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n4_cell.rocnt1.ro:
+        location: [1400.56, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n7_par_cells_n4_cell.rocnt2.ro:
+        location: [1475.60, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n1_cell.rocnt1.ro:
+        location: [650.72, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n1_cell.rocnt2.ro:
+        location: [725.76, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n2_cell.rocnt1.ro:
+        location: [950.88, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n2_cell.rocnt2.ro:
+        location: [1025.92, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n3_cell.rocnt1.ro:
+        location: [1250.48, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n3_cell.rocnt2.ro:
+        location: [1325.52, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n4_cell.rocnt1.ro:
+        location: [1550.64, 4361.28]
+        orientation: N
+      toplevel.ropuf2.ser_cells_n8_par_cells_n4_cell.rocnt2.ro:
+        location: [1625.68, 4361.28]
+        orientation: N
+
+  tappeddelaychain:
+    gds:
+      - dir::macros/tappeddelaychain/runs/RUN_*/final/gds/tappeddelaychain.gds
+    lef:
+      - dir::macros/tappeddelaychain/runs/RUN_*/final/lef/tappeddelaychain.lef
+    pnl:
+      - dir::macros/tappeddelaychain/runs/RUN_*/final/pnl/tappeddelaychain.pnl.v
+    nl:
+      - dir::macros/tappeddelaychain/runs/RUN_*/final/nl/tappeddelaychain.nl.v
+    spef:
+      "min_*":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/spef/min/tappeddelaychain.min.spef
+      "nom_*":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/spef/nom/tappeddelaychain.nom.spef
+      "max_*":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/spef/max/tappeddelaychain.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/min_ss_125C_4v50/tappeddelaychain__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/min_tt_025C_5v00/tappeddelaychain__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/min_ff_n40C_5v50/tappeddelaychain__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/nom_ss_125C_4v50/tappeddelaychain__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/nom_tt_025C_5v00/tappeddelaychain__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/nom_ff_n40C_5v50/tappeddelaychain__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/max_ss_125C_4v50/tappeddelaychain__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/max_tt_025C_5v00/tappeddelaychain__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/tappeddelaychain/runs/RUN_*/final/lib/max_ff_n40C_5v50/tappeddelaychain__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.estrng1.trng_inst.tdc:
+        location: [3348.80, 4511.36]
+        orientation: N
+      toplevel.estrng2.trng_inst.tdc:
+        location: [3348.80, 4361.28]
+        orientation: N
+
+  nand_latch:
+    gds:
+      - dir::macros/nand_latch/runs/RUN_*/final/gds/nand_latch.gds
+    lef:
+      - dir::macros/nand_latch/runs/RUN_*/final/lef/nand_latch.lef
+    pnl:
+      - dir::macros/nand_latch/runs/RUN_*/final/pnl/nand_latch.pnl.v
+    nl:
+      - dir::macros/nand_latch/runs/RUN_*/final/nl/nand_latch.nl.v
+    spef:
+      "min_*":
+        - dir::macros/nand_latch/runs/RUN_*/final/spef/min/nand_latch.min.spef
+      "nom_*":
+        - dir::macros/nand_latch/runs/RUN_*/final/spef/nom/nand_latch.nom.spef
+      "max_*":
+        - dir::macros/nand_latch/runs/RUN_*/final/spef/max/nand_latch.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/min_ss_125C_4v50/nand_latch__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/min_tt_025C_5v00/nand_latch__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/min_ff_n40C_5v50/nand_latch__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/nom_ss_125C_4v50/nand_latch__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/nom_tt_025C_5v00/nand_latch__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/nom_ff_n40C_5v50/nand_latch__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/max_ss_125C_4v50/nand_latch__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/max_tt_025C_5v00/nand_latch__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/nand_latch/runs/RUN_*/final/lib/max_ff_n40C_5v50/nand_latch__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.nlpuf.ser_cells_n1_par_cells_n10_cell.nl_inst:
+        location: [2168.32, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n11_cell.nl_inst:
+        location: [2223.76, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n12_cell.nl_inst:
+        location: [2243.36, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n13_cell.nl_inst:
+        location: [2298.24, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n14_cell.nl_inst:
+        location: [2317.84, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n15_cell.nl_inst:
+        location: [2373.28, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n16_cell.nl_inst:
+        location: [2392.88, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n1_cell.nl_inst:
+        location: [1848.56, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n2_cell.nl_inst:
+        location: [1868.16, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n3_cell.nl_inst:
+        location: [1923.60, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n4_cell.nl_inst:
+        location: [1943.20, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n5_cell.nl_inst:
+        location: [1998.64, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n6_cell.nl_inst:
+        location: [2018.24, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n7_cell.nl_inst:
+        location: [2073.68, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n8_cell.nl_inst:
+        location: [2093.28, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n1_par_cells_n9_cell.nl_inst:
+        location: [2148.72, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n10_cell.nl_inst:
+        location: [2768.08, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n11_cell.nl_inst:
+        location: [2823.52, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n12_cell.nl_inst:
+        location: [2843.12, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n13_cell.nl_inst:
+        location: [2898.56, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n14_cell.nl_inst:
+        location: [2918.16, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n15_cell.nl_inst:
+        location: [2973.60, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n16_cell.nl_inst:
+        location: [2993.20, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n1_cell.nl_inst:
+        location: [2448.32, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n2_cell.nl_inst:
+        location: [2467.92, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n3_cell.nl_inst:
+        location: [2523.36, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n4_cell.nl_inst:
+        location: [2542.96, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n5_cell.nl_inst:
+        location: [2598.40, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n6_cell.nl_inst:
+        location: [2618.00, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n7_cell.nl_inst:
+        location: [2673.44, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n8_cell.nl_inst:
+        location: [2693.04, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n2_par_cells_n9_cell.nl_inst:
+        location: [2748.48, 4598.16]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n10_cell.nl_inst:
+        location: [2168.32, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n11_cell.nl_inst:
+        location: [2223.76, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n12_cell.nl_inst:
+        location: [2243.36, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n13_cell.nl_inst:
+        location: [2298.24, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n14_cell.nl_inst:
+        location: [2317.84, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n15_cell.nl_inst:
+        location: [2373.28, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n16_cell.nl_inst:
+        location: [2392.88, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n1_cell.nl_inst:
+        location: [1848.56, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n2_cell.nl_inst:
+        location: [1868.16, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n3_cell.nl_inst:
+        location: [1923.60, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n4_cell.nl_inst:
+        location: [1943.20, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n5_cell.nl_inst:
+        location: [1998.64, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n6_cell.nl_inst:
+        location: [2018.24, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n7_cell.nl_inst:
+        location: [2073.68, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n8_cell.nl_inst:
+        location: [2093.28, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n3_par_cells_n9_cell.nl_inst:
+        location: [2148.72, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n10_cell.nl_inst:
+        location: [2768.08, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n11_cell.nl_inst:
+        location: [2823.52, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n12_cell.nl_inst:
+        location: [2843.12, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n13_cell.nl_inst:
+        location: [2898.56, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n14_cell.nl_inst:
+        location: [2918.16, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n15_cell.nl_inst:
+        location: [2973.60, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n16_cell.nl_inst:
+        location: [2993.20, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n1_cell.nl_inst:
+        location: [2448.32, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n2_cell.nl_inst:
+        location: [2467.92, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n3_cell.nl_inst:
+        location: [2523.36, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n4_cell.nl_inst:
+        location: [2542.96, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n5_cell.nl_inst:
+        location: [2598.40, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n6_cell.nl_inst:
+        location: [2618.00, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n7_cell.nl_inst:
+        location: [2673.44, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n8_cell.nl_inst:
+        location: [2693.04, 4523.12]
+        orientation: N
+      toplevel.nlpuf.ser_cells_n4_par_cells_n9_cell.nl_inst:
+        location: [2748.48, 4523.12]
+        orientation: N
+
+  nor_latch:
+    gds:
+      - dir::macros/nor_latch/runs/RUN_*/final/gds/nor_latch.gds
+    lef:
+      - dir::macros/nor_latch/runs/RUN_*/final/lef/nor_latch.lef
+    pnl:
+      - dir::macros/nor_latch/runs/RUN_*/final/pnl/nor_latch.pnl.v
+    nl:
+      - dir::macros/nor_latch/runs/RUN_*/final/nl/nor_latch.nl.v
+    spef:
+      "min_*":
+        - dir::macros/nor_latch/runs/RUN_*/final/spef/min/nor_latch.min.spef
+      "nom_*":
+        - dir::macros/nor_latch/runs/RUN_*/final/spef/nom/nor_latch.nom.spef
+      "max_*":
+        - dir::macros/nor_latch/runs/RUN_*/final/spef/max/nor_latch.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/min_ss_125C_4v50/nor_latch__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/min_tt_025C_5v00/nor_latch__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/min_ff_n40C_5v50/nor_latch__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/nom_ss_125C_4v50/nor_latch__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/nom_tt_025C_5v00/nor_latch__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/nom_ff_n40C_5v50/nor_latch__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/max_ss_125C_4v50/nor_latch__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/max_tt_025C_5v00/nor_latch__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/nor_latch/runs/RUN_*/final/lib/max_ff_n40C_5v50/nor_latch__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.norlpuf.ser_cells_n1_par_cells_n10_cell.nor_inst:
+        location: [2168.32, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n11_cell.nor_inst:
+        location: [2223.76, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n12_cell.nor_inst:
+        location: [2243.36, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n13_cell.nor_inst:
+        location: [2298.24, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n14_cell.nor_inst:
+        location: [2317.84, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n15_cell.nor_inst:
+        location: [2373.28, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n16_cell.nor_inst:
+        location: [2392.88, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n1_cell.nor_inst:
+        location: [1848.56, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n2_cell.nor_inst:
+        location: [1868.16, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n3_cell.nor_inst:
+        location: [1923.60, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n4_cell.nor_inst:
+        location: [1943.20, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n5_cell.nor_inst:
+        location: [1998.64, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n6_cell.nor_inst:
+        location: [2018.24, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n7_cell.nor_inst:
+        location: [2073.68, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n8_cell.nor_inst:
+        location: [2093.28, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n1_par_cells_n9_cell.nor_inst:
+        location: [2148.72, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n10_cell.nor_inst:
+        location: [2768.08, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n11_cell.nor_inst:
+        location: [2823.52, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n12_cell.nor_inst:
+        location: [2843.12, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n13_cell.nor_inst:
+        location: [2898.56, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n14_cell.nor_inst:
+        location: [2918.16, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n15_cell.nor_inst:
+        location: [2973.60, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n16_cell.nor_inst:
+        location: [2993.20, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n1_cell.nor_inst:
+        location: [2448.32, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n2_cell.nor_inst:
+        location: [2467.92, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n3_cell.nor_inst:
+        location: [2523.36, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n4_cell.nor_inst:
+        location: [2542.96, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n5_cell.nor_inst:
+        location: [2598.40, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n6_cell.nor_inst:
+        location: [2618.00, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n7_cell.nor_inst:
+        location: [2673.44, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n8_cell.nor_inst:
+        location: [2693.04, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n2_par_cells_n9_cell.nor_inst:
+        location: [2748.48, 4373.04]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n10_cell.nor_inst:
+        location: [2168.32, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n11_cell.nor_inst:
+        location: [2223.76, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n12_cell.nor_inst:
+        location: [2243.36, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n13_cell.nor_inst:
+        location: [2298.24, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n14_cell.nor_inst:
+        location: [2317.84, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n15_cell.nor_inst:
+        location: [2373.28, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n16_cell.nor_inst:
+        location: [2392.88, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n1_cell.nor_inst:
+        location: [1848.56, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n2_cell.nor_inst:
+        location: [1868.16, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n3_cell.nor_inst:
+        location: [1923.60, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n4_cell.nor_inst:
+        location: [1943.20, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n5_cell.nor_inst:
+        location: [1998.64, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n6_cell.nor_inst:
+        location: [2018.24, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n7_cell.nor_inst:
+        location: [2073.68, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n8_cell.nor_inst:
+        location: [2093.28, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n3_par_cells_n9_cell.nor_inst:
+        location: [2148.72, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n10_cell.nor_inst:
+        location: [2768.08, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n11_cell.nor_inst:
+        location: [2823.52, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n12_cell.nor_inst:
+        location: [2843.12, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n13_cell.nor_inst:
+        location: [2898.56, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n14_cell.nor_inst:
+        location: [2918.16, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n15_cell.nor_inst:
+        location: [2973.60, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n16_cell.nor_inst:
+        location: [2993.20, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n1_cell.nor_inst:
+        location: [2448.32, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n2_cell.nor_inst:
+        location: [2467.92, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n3_cell.nor_inst:
+        location: [2523.36, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n4_cell.nor_inst:
+        location: [2542.96, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n5_cell.nor_inst:
+        location: [2598.40, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n6_cell.nor_inst:
+        location: [2618.00, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n7_cell.nor_inst:
+        location: [2673.44, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n8_cell.nor_inst:
+        location: [2693.04, 4298.00]
+        orientation: N
+      toplevel.norlpuf.ser_cells_n4_par_cells_n9_cell.nor_inst:
+        location: [2748.48, 4298.00]
+        orientation: N
+
+  butterfly_sym:
+    gds:
+      - dir::macros/butterfly_sym/runs/RUN_*/final/gds/butterfly_sym.gds
+    lef:
+      - dir::macros/butterfly_sym/runs/RUN_*/final/lef/butterfly_sym.lef
+    pnl:
+      - dir::macros/butterfly_sym/runs/RUN_*/final/pnl/butterfly_sym.pnl.v
+    nl:
+      - dir::macros/butterfly_sym/runs/RUN_*/final/nl/butterfly_sym.nl.v
+    spef:
+      "min_*":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/spef/min/butterfly_sym.min.spef
+      "nom_*":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/spef/nom/butterfly_sym.nom.spef
+      "max_*":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/spef/max/butterfly_sym.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/min_ss_125C_4v50/butterfly_sym__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/min_tt_025C_5v00/butterfly_sym__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/min_ff_n40C_5v50/butterfly_sym__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/nom_ss_125C_4v50/butterfly_sym__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/nom_tt_025C_5v00/butterfly_sym__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/nom_ff_n40C_5v50/butterfly_sym__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/max_ss_125C_4v50/butterfly_sym__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/max_tt_025C_5v00/butterfly_sym__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/butterfly_sym/runs/RUN_*/final/lib/max_ff_n40C_5v50/butterfly_sym__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.bfspuf.ser_cells_n1_par_cells_n10_cell.bf_inst:
+        location: [2168.32, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n11_cell.bf_inst:
+        location: [2219.28, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n12_cell.bf_inst:
+        location: [2243.36, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n13_cell.bf_inst:
+        location: [2293.76, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n14_cell.bf_inst:
+        location: [2317.84, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n15_cell.bf_inst:
+        location: [2368.80, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n16_cell.bf_inst:
+        location: [2392.88, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n1_cell.bf_inst:
+        location: [1844.08, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n2_cell.bf_inst:
+        location: [1868.16, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n3_cell.bf_inst:
+        location: [1919.12, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n4_cell.bf_inst:
+        location: [1943.20, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n5_cell.bf_inst:
+        location: [1994.16, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n6_cell.bf_inst:
+        location: [2018.24, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n7_cell.bf_inst:
+        location: [2069.20, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n8_cell.bf_inst:
+        location: [2093.28, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n1_par_cells_n9_cell.bf_inst:
+        location: [2144.24, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n10_cell.bf_inst:
+        location: [2768.08, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n11_cell.bf_inst:
+        location: [2819.04, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n12_cell.bf_inst:
+        location: [2843.12, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n13_cell.bf_inst:
+        location: [2894.08, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n14_cell.bf_inst:
+        location: [2918.16, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n15_cell.bf_inst:
+        location: [2969.12, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n16_cell.bf_inst:
+        location: [2993.20, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n1_cell.bf_inst:
+        location: [2443.84, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n2_cell.bf_inst:
+        location: [2467.92, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n3_cell.bf_inst:
+        location: [2518.88, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n4_cell.bf_inst:
+        location: [2542.96, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n5_cell.bf_inst:
+        location: [2593.92, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n6_cell.bf_inst:
+        location: [2618.00, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n7_cell.bf_inst:
+        location: [2668.96, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n8_cell.bf_inst:
+        location: [2693.04, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n2_par_cells_n9_cell.bf_inst:
+        location: [2744.00, 4144.00]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n10_cell.bf_inst:
+        location: [2168.32, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n11_cell.bf_inst:
+        location: [2219.28, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n12_cell.bf_inst:
+        location: [2243.36, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n13_cell.bf_inst:
+        location: [2293.76, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n14_cell.bf_inst:
+        location: [2317.84, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n15_cell.bf_inst:
+        location: [2368.80, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n16_cell.bf_inst:
+        location: [2392.88, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n1_cell.bf_inst:
+        location: [1844.08, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n2_cell.bf_inst:
+        location: [1868.16, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n3_cell.bf_inst:
+        location: [1919.12, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n4_cell.bf_inst:
+        location: [1943.20, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n5_cell.bf_inst:
+        location: [1994.16, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n6_cell.bf_inst:
+        location: [2018.24, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n7_cell.bf_inst:
+        location: [2069.20, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n8_cell.bf_inst:
+        location: [2093.28, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n3_par_cells_n9_cell.bf_inst:
+        location: [2144.24, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n10_cell.bf_inst:
+        location: [2768.08, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n11_cell.bf_inst:
+        location: [2819.04, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n12_cell.bf_inst:
+        location: [2843.12, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n13_cell.bf_inst:
+        location: [2894.08, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n14_cell.bf_inst:
+        location: [2918.16, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n15_cell.bf_inst:
+        location: [2969.12, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n16_cell.bf_inst:
+        location: [2993.20, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n1_cell.bf_inst:
+        location: [2443.84, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n2_cell.bf_inst:
+        location: [2467.92, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n3_cell.bf_inst:
+        location: [2518.88, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n4_cell.bf_inst:
+        location: [2542.96, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n5_cell.bf_inst:
+        location: [2593.92, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n6_cell.bf_inst:
+        location: [2618.00, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n7_cell.bf_inst:
+        location: [2668.96, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n8_cell.bf_inst:
+        location: [2693.04, 4068.96]
+        orientation: N
+      toplevel.bfspuf.ser_cells_n4_par_cells_n9_cell.bf_inst:
+        location: [2744.00, 4068.96]
+        orientation: N
+
+  tero_cell:
+    gds:
+      - dir::macros/tero_cell/runs/RUN_*/final/gds/tero_cell.gds
+    lef:
+      - dir::macros/tero_cell/runs/RUN_*/final/lef/tero_cell.lef
+    pnl:
+      - dir::macros/tero_cell/runs/RUN_*/final/pnl/tero_cell.pnl.v
+    nl:
+      - dir::macros/tero_cell/runs/RUN_*/final/nl/tero_cell.nl.v
+    spef:
+      "min_*":
+        - dir::macros/tero_cell/runs/RUN_*/final/spef/min/tero_cell.min.spef
+      "nom_*":
+        - dir::macros/tero_cell/runs/RUN_*/final/spef/nom/tero_cell.nom.spef
+      "max_*":
+        - dir::macros/tero_cell/runs/RUN_*/final/spef/max/tero_cell.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/min_ss_125C_4v50/tero_cell__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/min_tt_025C_5v00/tero_cell__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/min_ff_n40C_5v50/tero_cell__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/nom_ss_125C_4v50/tero_cell__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/nom_tt_025C_5v00/tero_cell__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/nom_ff_n40C_5v50/tero_cell__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/max_ss_125C_4v50/tero_cell__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/max_tt_025C_5v00/tero_cell__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/tero_cell/runs/RUN_*/final/lib/max_ff_n40C_5v50/tero_cell__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.teropuf.ser_cells_n1_par_cells_n1_cell.tero_inst:
+        location: [491.68, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n2_cell.tero_inst:
+        location: [518.00, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n3_cell.tero_inst:
+        location: [566.72, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n4_cell.tero_inst:
+        location: [593.04, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n5_cell.tero_inst:
+        location: [641.76, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n6_cell.tero_inst:
+        location: [668.08, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n7_cell.tero_inst:
+        location: [716.80, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n1_par_cells_n8_cell.tero_inst:
+        location: [743.12, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n1_cell.tero_inst:
+        location: [791.84, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n2_cell.tero_inst:
+        location: [818.16, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n3_cell.tero_inst:
+        location: [866.88, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n4_cell.tero_inst:
+        location: [893.20, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n5_cell.tero_inst:
+        location: [941.92, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n6_cell.tero_inst:
+        location: [968.24, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n7_cell.tero_inst:
+        location: [1016.96, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n2_par_cells_n8_cell.tero_inst:
+        location: [1043.28, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n1_cell.tero_inst:
+        location: [1092.00, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n2_cell.tero_inst:
+        location: [1118.32, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n3_cell.tero_inst:
+        location: [1167.04, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n4_cell.tero_inst:
+        location: [1193.36, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n5_cell.tero_inst:
+        location: [1242.08, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n6_cell.tero_inst:
+        location: [1267.84, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n7_cell.tero_inst:
+        location: [1316.56, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n3_par_cells_n8_cell.tero_inst:
+        location: [1342.88, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n1_cell.tero_inst:
+        location: [1391.60, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n2_cell.tero_inst:
+        location: [1417.92, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n3_cell.tero_inst:
+        location: [1466.64, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n4_cell.tero_inst:
+        location: [1492.96, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n5_cell.tero_inst:
+        location: [1541.68, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n6_cell.tero_inst:
+        location: [1568.00, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n7_cell.tero_inst:
+        location: [1616.72, 3997.84]
+        orientation: N
+      toplevel.teropuf.ser_cells_n4_par_cells_n8_cell.tero_inst:
+        location: [1643.04, 3997.84]
+        orientation: N
+      toplevel.terotrng.core_inst.tero_inst:
+        location: [3279.92, 3622.64]
+        orientation: N
+
+  arbiter4:
+    gds:
+      - dir::macros/arbiter4/runs/RUN_*/final/gds/arbiter4.gds
+    lef:
+      - dir::macros/arbiter4/runs/RUN_*/final/lef/arbiter4.lef
+    pnl:
+      - dir::macros/arbiter4/runs/RUN_*/final/pnl/arbiter4.pnl.v
+    nl:
+      - dir::macros/arbiter4/runs/RUN_*/final/nl/arbiter4.nl.v
+    spef:
+      "min_*":
+        - dir::macros/arbiter4/runs/RUN_*/final/spef/min/arbiter4.min.spef
+      "nom_*":
+        - dir::macros/arbiter4/runs/RUN_*/final/spef/nom/arbiter4.nom.spef
+      "max_*":
+        - dir::macros/arbiter4/runs/RUN_*/final/spef/max/arbiter4.max.spef
+    lib:
+      "min_ss_125C_4v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/min_ss_125C_4v50/arbiter4__min_ss_125C_4v50.lib
+      "min_tt_025C_5v00":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/min_tt_025C_5v00/arbiter4__min_tt_025C_5v00.lib
+      "min_ff_n40C_5v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/min_ff_n40C_5v50/arbiter4__min_ff_n40C_5v50.lib
+      "nom_ss_125C_4v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/nom_ss_125C_4v50/arbiter4__nom_ss_125C_4v50.lib
+      "nom_tt_025C_5v00":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/nom_tt_025C_5v00/arbiter4__nom_tt_025C_5v00.lib
+      "nom_ff_n40C_5v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/nom_ff_n40C_5v50/arbiter4__nom_ff_n40C_5v50.lib
+      "max_ss_125C_4v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/max_ss_125C_4v50/arbiter4__max_ss_125C_4v50.lib
+      "max_tt_025C_5v00":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/max_tt_025C_5v00/arbiter4__max_tt_025C_5v00.lib
+      "max_ff_n40C_5v50":
+        - dir::macros/arbiter4/runs/RUN_*/final/lib/max_ff_n40C_5v50/arbiter4__max_ff_n40C_5v50.lib
+    instances:
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n10_cell.arb_inst:
+        location: [2528.40, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n11_cell.arb_inst:
+        location: [2603.44, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n12_cell.arb_inst:
+        location: [2678.48, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n13_cell.arb_inst:
+        location: [2753.52, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n14_cell.arb_inst:
+        location: [2828.00, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n15_cell.arb_inst:
+        location: [2903.04, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n16_cell.arb_inst:
+        location: [2978.08, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n1_cell.arb_inst:
+        location: [1853.04, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n2_cell.arb_inst:
+        location: [1928.08, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n3_cell.arb_inst:
+        location: [2003.12, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n4_cell.arb_inst:
+        location: [2078.16, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n5_cell.arb_inst:
+        location: [2153.20, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n6_cell.arb_inst:
+        location: [2228.24, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n7_cell.arb_inst:
+        location: [2303.28, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n8_cell.arb_inst:
+        location: [2378.32, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n1_par_cells_n9_cell.arb_inst:
+        location: [2453.36, 3918.88]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n10_cell.arb_inst:
+        location: [2528.40, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n11_cell.arb_inst:
+        location: [2603.44, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n12_cell.arb_inst:
+        location: [2678.48, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n13_cell.arb_inst:
+        location: [2753.52, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n14_cell.arb_inst:
+        location: [2828.00, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n15_cell.arb_inst:
+        location: [2903.04, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n16_cell.arb_inst:
+        location: [2978.08, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n1_cell.arb_inst:
+        location: [1853.04, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n2_cell.arb_inst:
+        location: [1928.08, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n3_cell.arb_inst:
+        location: [2003.12, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n4_cell.arb_inst:
+        location: [2078.16, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n5_cell.arb_inst:
+        location: [2153.20, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n6_cell.arb_inst:
+        location: [2228.24, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n7_cell.arb_inst:
+        location: [2303.28, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n8_cell.arb_inst:
+        location: [2378.32, 3843.84]
+        orientation: N
+      toplevel.arbpuf1.ser_cells_n2_par_cells_n9_cell.arb_inst:
+        location: [2453.36, 3843.84]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n10_cell.arb_inst:
+        location: [2528.40, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n11_cell.arb_inst:
+        location: [2603.44, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n12_cell.arb_inst:
+        location: [2678.48, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n13_cell.arb_inst:
+        location: [2753.52, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n14_cell.arb_inst:
+        location: [2828.00, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n15_cell.arb_inst:
+        location: [2903.04, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n16_cell.arb_inst:
+        location: [2978.08, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n1_cell.arb_inst:
+        location: [1853.04, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n2_cell.arb_inst:
+        location: [1928.08, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n3_cell.arb_inst:
+        location: [2003.12, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n4_cell.arb_inst:
+        location: [2078.16, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n5_cell.arb_inst:
+        location: [2153.20, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n6_cell.arb_inst:
+        location: [2228.24, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n7_cell.arb_inst:
+        location: [2303.28, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n8_cell.arb_inst:
+        location: [2378.32, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n1_par_cells_n9_cell.arb_inst:
+        location: [2453.36, 3693.76]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n10_cell.arb_inst:
+        location: [2528.40, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n11_cell.arb_inst:
+        location: [2603.44, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n12_cell.arb_inst:
+        location: [2678.48, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n13_cell.arb_inst:
+        location: [2753.52, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n14_cell.arb_inst:
+        location: [2828.00, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n15_cell.arb_inst:
+        location: [2903.04, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n16_cell.arb_inst:
+        location: [2978.08, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n1_cell.arb_inst:
+        location: [1853.04, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n2_cell.arb_inst:
+        location: [1928.08, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n3_cell.arb_inst:
+        location: [2003.12, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n4_cell.arb_inst:
+        location: [2078.16, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n5_cell.arb_inst:
+        location: [2153.20, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n6_cell.arb_inst:
+        location: [2228.24, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n7_cell.arb_inst:
+        location: [2303.28, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n8_cell.arb_inst:
+        location: [2378.32, 3618.72]
+        orientation: N
+      toplevel.arbpuf2.ser_cells_n2_par_cells_n9_cell.arb_inst:
+        location: [2453.36, 3618.72]
+        orientation: N
+
+# Halo size around macros while cutting rows.
+# Workaround for: https://github.com/The-OpenROAD-Project/OpenROAD/issues/8868
+FP_MACRO_HORIZONTAL_HALO: 5
+FP_MACRO_VERTICAL_HALO: 5
+FP_PDN_HORIZONTAL_HALO: 5
+FP_PDN_VERTICAL_HALO: 5
